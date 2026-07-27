@@ -14,6 +14,7 @@
 #import "NJEvents.h"
 
 #import <CoreVideo/CoreVideo.h>
+#import <ApplicationServices/ApplicationServices.h>
 
 @interface NJInputController ()
 
@@ -289,8 +290,22 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
     [_HIDManager stop];
 }
 
+- (void)promptForAccessibilityIfNeeded {
+    // CGEventPost is silently ignored unless the process is trusted for
+    // Accessibility, which is the usual reason mappings appear to do
+    // nothing. Prompt the user toward the setting instead of failing
+    // mysteriously; permission can be granted while running.
+    NSDictionary *options = @{ (__bridge id)kAXTrustedCheckOptionPrompt: @YES };
+    if (!AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options))
+        NSLog(@"Accessibility permission not granted; simulated input "
+              @"will be ignored until Enjoyable is enabled in System "
+              @"Settings > Privacy & Security > Accessibility.");
+}
+
 - (void)setSimulatingEvents:(BOOL)simulatingEvents {
     if (simulatingEvents != _simulatingEvents) {
+        if (simulatingEvents)
+            [self promptForAccessibilityIfNeeded];
         _simulatingEvents = simulatingEvents;
         NSString *name = simulatingEvents
             ? NJEventSimulationStarted
