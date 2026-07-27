@@ -250,6 +250,13 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
 }
 
 - (void)HIDManager:(NJHIDManager *)manager didError:(NSError *)error {
+    // A failed start leaves no manager to stop, so HIDManagerDidStop: — the
+    // only other place _devices is emptied — never runs. The stale NJDevices
+    // hold dead IOHIDDeviceRefs that deviceRemoved: can no longer match, so
+    // they linger and push the next real connection's index (and therefore
+    // its uid) up by one, orphaning its bindings. Tear down through the same
+    // path a clean stop takes, so the device list view stays in sync.
+    [self HIDManagerDidStop:manager];
     [self.delegate inputController:self didError:error];
     self.simulatingEvents = NO;
     if (_displayLink) {
