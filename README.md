@@ -1,3 +1,54 @@
+# This fork
+
+This is an AI-assisted fork of Enjoyable with fixes and quality-of-life improvements:
+
+* **Stuck buttons fixed.** Button releases are now routed to the exact
+  output they originally triggered, and outputs are force-released at
+  every boundary (simulation off, device removal, app activation,
+  quit). Modifier buttons like R1 no longer get stuck “down”. (75beff7)
+* **Modifier keys carry flags.** Synthesized key events now carry
+  the held Shift/Control/Option/Command/Fn flags, so a button mapped to
+  a modifier correctly combines with other simulated keys. (3b032f1)
+* **On by default.** Event simulation is enabled at launch — you can
+  Disable it rather than having to Enable it every time. (bf038fa)
+* **Accessibility permission prompt.** Enabling simulation now prompts
+  for the required Accessibility permission when it isn’t yet granted.
+  (e905a3d)
+* **Modernized APIs.** Dock/menu-bar visibility switches via
+  `NSApplication` activation policy instead of the deprecated
+  `TransformProcessType`. (b974063)
+* **Merge-mapping fix.** Merging a mapping now re-activates the merged
+  mapping rather than the imported one. (7b1d133)
+* **Stale devices after a failed HID start.** If `IOHIDManagerOpen` failed,
+  the device list was never emptied, because only a clean stop empties it.
+  The leftovers held dead device references that could never be matched and
+  removed, so the next controller to connect had its index — and so the id
+  its bindings are stored under — pushed up by one, leaving it unbound. The
+  error path now cleans up the same way a normal stop does. (61a703b)
+* **No more `(null)` bindings.** Inputs refer to their device weakly, so
+  disconnecting a device while editing one of its inputs could save a binding
+  under an id reading `(null)~Button 12`, which nothing can ever match. That
+  write is now skipped. (617d2ee)
+* **Devices log their identifiers on connect.** Bindings are stored per USB
+  product id, and a controller can report a different one in each of its
+  modes — so the same pad booted differently starts out unbound. The log now
+  makes that visible instead of leaving you guessing. (950e4a7)
+* A login-item **memory leak** has also been fixed. (d404a92)
+* **Self-signing build script.** `./build.sh` now picks a stable
+  “Apple Development” identity from your keychain at build time (falling
+  back to ad-hoc if you don’t have one), so the granted Accessibility
+  permission survives rebuilds instead of needing re-approval each time.
+  No signing identity is hardcoded in the committed project.
+* **Upstream build fix.** `NSAlertFirstButtonReturn` and friends are
+  `const` variables rather than constant expressions, so upstream’s use
+  of them as `switch` case labels fails to compile under this project’s
+  `-Werror` on current SDKs. Restored as an `if`/`else` chain. (cc17c2c)
+
+> [!TIP]
+> Run `./build.sh` and you’ll hopefully get the built app in `./build` subdirectory.
+
+## Original README below
+
 Enjoyable is an application for Mac OS X which allows you to use
 controller inputs like a mouse or keyboard.
 
