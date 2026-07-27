@@ -452,7 +452,7 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
     [existing mergeEntriesFrom:mapping];
     [self mappingsChanged];
     if (existing == _currentMapping) {
-        [self activateMappingForcibly:mapping];
+        [self activateMappingForcibly:existing];
     }
 }
 
