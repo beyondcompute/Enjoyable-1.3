@@ -63,6 +63,10 @@
     } else {
         [self.window makeKeyAndOrderFront:nil];
     }
+
+    // Start with event simulation enabled so mappings are active immediately.
+    self.simulatingEventsButton.state = NSOnState;
+    [self simulatingEventsChanged:self.simulatingEventsButton];
 }
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)theApplication
