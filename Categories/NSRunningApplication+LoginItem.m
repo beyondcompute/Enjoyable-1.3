@@ -45,9 +45,12 @@ static const UInt32 RESOLVE_FLAGS = kLSSharedFileListNoUserInteraction
         LSSharedFileListRef loginItems = LSSharedFileListCreate(
             NULL, kLSSharedFileListSessionLoginItems, NULL);
         if (loginItems != NULL) {
-            LSSharedFileListInsertItemURL(
+            LSSharedFileListItemRef item = LSSharedFileListInsertItemURL(
                 loginItems, kLSSharedFileListItemBeforeFirst,
                 NULL, NULL, (__bridge CFURLRef)myURL, NULL, NULL);
+            if (item) {
+                CFRelease(item);
+            }
             CFRelease(loginItems);
         }
     }
