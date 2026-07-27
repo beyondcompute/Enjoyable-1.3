@@ -41,6 +41,11 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
     NSMutableArray *_mappings;
     NJMapping *_manualMapping;
     CVDisplayLinkRef _displayLink;
+    // Maps input UID -> the output it has currently triggered. Releases
+    // must untrigger this exact object; looking the output up in the
+    // current mapping again is wrong whenever the mapping (or the
+    // binding) changed while the input was held down.
+    NSMutableDictionary *_activeOutputs;
 }
 
 #define NSSTR(e) ((NSString *)CFSTR(e))
@@ -50,6 +55,7 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
     if (self) {
         _devices = [[NSMutableArray alloc] initWithCapacity:16];
         _continousOutputs = [[NSMutableArray alloc] initWithCapacity:32];
+        _activeOutputs = [[NSMutableDictionary alloc] initWithCapacity:32];
 
         CVReturn cvErr = CVDisplayLinkCreateWithActiveCGDisplays(&_displayLink);
         if (cvErr) {
@@ -94,8 +100,13 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
             object:nil];
         [NSNotificationCenter.defaultCenter
             addObserver:self
-            selector:@selector(startHid)
+            selector:@selector(becameActive:)
             name:NSApplicationDidBecomeActiveNotification
+            object:nil];
+        [NSNotificationCenter.defaultCenter
+            addObserver:self
+            selector:@selector(willTerminate:)
+            name:NSApplicationWillTerminateNotification
             object:nil];
     }
     return self;
@@ -128,11 +139,39 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
     [mainInput notifyEvent:value];
     NSArray *children = mainInput.children ? mainInput.children : mainInput ? @[mainInput] : @[];
     for (NJInput *subInput in children) {
-        NJOutput *output = self.currentMapping[subInput];
+        NSString *uid = subInput.uid;
+        NJOutput *output = _activeOutputs[uid];
+        if (!output)
+            output = self.currentMapping[subInput];
         output.magnitude = subInput.magnitude;
         output.running = subInput.active;
+        if (output.running) {
+            _activeOutputs[uid] = output;
+        } else {
+            [_activeOutputs removeObjectForKey:uid];
+        }
         if ((output.running || output.magnitude != 0) && output.isContinuous) {
             [self addRunningOutput:output];
+        }
+    }
+}
+
+- (void)untriggerActiveOutputs {
+    for (NJOutput *output in _activeOutputs.allValues) {
+        output.magnitude = 0;
+        output.running = NO;
+    }
+    [_activeOutputs removeAllObjects];
+}
+
+- (void)untriggerActiveOutputsForDevice:(NJDevice *)device {
+    NSString *prefix = [device.uid stringByAppendingString:@"~"];
+    for (NSString *uid in _activeOutputs.allKeys) {
+        if ([uid hasPrefix:prefix]) {
+            NJOutput *output = _activeOutputs[uid];
+            output.magnitude = 0;
+            output.running = NO;
+            [_activeOutputs removeObjectForKey:uid];
         }
     }
 }
@@ -190,6 +229,7 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
 - (void)HIDManager:(NJHIDManager *)manager deviceRemoved:(IOHIDDeviceRef)device {
     NJDevice *match = [self findDeviceByRef:device];
     if (match) {
+        [self untriggerActiveOutputsForDevice:match];
         NSInteger idx = [_devices indexOfObjectIdenticalTo:match];
         [_devices removeObjectAtIndex:idx];
         [self.delegate inputController:self didRemoveDeviceAtIndex:idx];
@@ -221,6 +261,7 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
 }
 
 - (void)HIDManagerDidStop:(NJHIDManager *)manager {
+    [self untriggerActiveOutputs];
     [_devices removeAllObjects];
     if (_displayLink) {
         CVDisplayLinkStop(_displayLink);
@@ -230,6 +271,18 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
 
 - (void)startHid {
     [_HIDManager start];
+}
+
+- (void)becameActive:(NSNotification *)notification {
+    // While the application is active, events are routed to the UI
+    // instead of the outputs, so anything still triggered would never
+    // see its release event.
+    [self untriggerActiveOutputs];
+    [self startHid];
+}
+
+- (void)willTerminate:(NSNotification *)notification {
+    [self untriggerActiveOutputs];
 }
 
 - (void)stopHid {
@@ -244,6 +297,10 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
             : NJEventSimulationStopped;
         [NSNotificationCenter.defaultCenter postNotificationName:name
                                                           object:self];
+
+        if (!simulatingEvents) {
+            [self untriggerActiveOutputs];
+        }
 
         if (!simulatingEvents && !NSApplication.sharedApplication.isActive) {
             [self stopHid];
