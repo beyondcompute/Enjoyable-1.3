@@ -76,8 +76,7 @@
 }
 
 - (void)restoreToForeground:(id)sender {
-    ProcessSerialNumber psn = { 0, kCurrentProcess };
-    TransformProcessType(&psn, kProcessTransformToForegroundApplication);
+    [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyRegular];
     [NSApplication.sharedApplication activateIgnoringOtherApps:YES];
     [self.window makeKeyAndOrderFront:sender];
     [NSObject cancelPreviousPerformRequestsWithTarget:self
@@ -93,8 +92,7 @@
 }
 
 - (void)transformIntoElement:(id)sender {
-    ProcessSerialNumber psn = { 0, kCurrentProcess };
-    TransformProcessType(&psn, kProcessTransformToUIElementApplication);
+    [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyAccessory];
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"hidden in status item"];
 }
 
