@@ -215,6 +215,15 @@ static CVReturn _updateDL(CVDisplayLinkRef displayLink,
 - (void)HIDManager:(NJHIDManager *)manager deviceAdded:(IOHIDDeviceRef)device {
     NJDevice *match = [[NJDevice alloc] initWithDevice:device];
     [self addDevice:match];
+    // uid is vendor:product:index, so a device that reports a different
+    // product ID (a gamepad booted into another mode) gets a different uid
+    // and none of its saved bindings apply. Log what we actually saw, so
+    // that's diagnosable without reading the preferences plist by hand.
+    NSLog(@"Added device %@ (uid %@, serial %@, location %@).",
+          match.name,
+          match.uid,
+          IOHIDDeviceGetProperty(device, CFSTR(kIOHIDSerialNumberKey)),
+          IOHIDDeviceGetProperty(device, CFSTR(kIOHIDLocationIDKey)));
     [self.delegate inputController:self didAddDevice:match];
 }
 
