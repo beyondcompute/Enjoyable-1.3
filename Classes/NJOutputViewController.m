@@ -222,6 +222,13 @@ typedef NS_ENUM(NSUInteger, NJOutputRow) {
 
 - (void)commit {
     [self cleanUpInterface];
+    // NJInputPathElement holds its parent weakly while we hold _input
+    // strongly, so a device that goes away mid-edit leaves _input alive with a
+    // dangling parent and a uid that reads "(null)~Button 12". Writing that
+    // would persist a binding no device can ever match.
+    if (_input && !_input.parent) {
+        return;
+    }
     [self.delegate outputViewController:self
                               setOutput:[self makeOutput]
                                forInput:_input];
